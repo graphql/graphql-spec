@@ -1822,8 +1822,9 @@ input ExampleInputObject {
 
 **Type Validation**
 
-1. An Input Object type must define a set of input fields. The set may be empty,
-   unless the Input Object is a _OneOf Input Object_.
+1. An Input Object type must define a set of input fields. If the type is a
+   _OneOf Input Object_ type it must define one or more input fields, otherwise
+   the set may be empty.
 2. For each input field of an Input Object type:
    1. The input field must have a unique name within that Input Object type; no
       two input fields may share the same name.
