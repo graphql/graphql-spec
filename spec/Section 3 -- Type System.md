@@ -1570,7 +1570,7 @@ EnumTypeDefinition :
 - Description? enum Name Directives[Const]? EnumValuesDefinition
 - Description? enum Name Directives[Const]? [lookahead != `{`]
 
-EnumValuesDefinition : { EnumValueDefinition+ }
+EnumValuesDefinition : { EnumValueDefinition\* }
 
 EnumValueDefinition : Description? EnumValue Directives[Const]?
 
@@ -1589,6 +1589,19 @@ enum Direction {
   SOUTH
   WEST
 }
+```
+
+Enum types may be defined with an empty set of enum values:
+
+```graphql example
+enum EmptyEnum {}
+```
+
+An Enum type with no set of enum values is incomplete and must be completed
+before a schema containing it can be considered valid:
+
+```graphql counter-example
+enum ValuelessEnum # Incomplete
 ```
 
 **Result Coercion**
@@ -1612,7 +1625,7 @@ may be interpreted as the enum input value with the same name.
 
 Enum types have the potential to be invalid if incorrectly defined.
 
-1. An Enum type must define one or more unique enum values.
+1. An Enum type must define a set of unique enum values. The set may be empty.
 
 ### Enum Extensions
 
@@ -1625,6 +1638,14 @@ Enum type extensions are used to represent an enum type which has been extended
 from some previous enum type. For example, this might be used to represent
 additional local data, or by a GraphQL service which is itself an extension of
 another GraphQL service.
+
+An incomplete Enum type may be made complete by extending it with a set of enum
+values, even if that set is empty. For example, this enum type extension
+completes the `ValuelessEnum` counter-example above:
+
+```graphql example
+extend enum ValuelessEnum {}
+```
 
 **Type Validation**
 

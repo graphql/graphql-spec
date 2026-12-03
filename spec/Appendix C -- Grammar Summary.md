@@ -357,7 +357,7 @@ EnumTypeDefinition :
 - Description? enum Name Directives[Const]? EnumValuesDefinition
 - Description? enum Name Directives[Const]? [lookahead != `{`]
 
-EnumValuesDefinition : { EnumValueDefinition+ }
+EnumValuesDefinition : { EnumValueDefinition\* }
 
 EnumValueDefinition : Description? EnumValue Directives[Const]?
 
