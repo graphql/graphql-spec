@@ -11,6 +11,9 @@ words:
   - parallelization
   - structs
   - subselection
+  - fieldless
+  - typeless
+  - valueless
   # Fictional characters / examples
   - alderaan
   - hagrid
