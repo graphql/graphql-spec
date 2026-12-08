@@ -218,7 +218,7 @@ identify whether a {null} resolved result is a true value or the result of an
 _execution error_. It must also contain an entry with the key {"pathNonNull"}
 with the _response path nullability_ for that path. This enables clients to
 implement advanced error handling behavior: for example, a client could issue a
-request using the {"NULL"} _error behavior_ and then reproduce any _error
+request using the `"NULL"` _error behavior_ and then reproduce any _error
 behavior_ locally, something that would otherwise require access to both the
 schema and the request document.
 

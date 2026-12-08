@@ -10,8 +10,8 @@ A GraphQL service generates a response from a request via execution.
 - {onError} (recommended): The _error behavior_ to apply to the request; see
   [Handling Execution Errors](#sec-Handling-Execution-Errors). Clients should
   provide {onError} as part of a GraphQL request. If {onError} is provided and
-  its value is not one of {"NULL"}, {"PROPAGATE"}, or {"HALT"}, then a _request
-  error_ must be raised. If {onError} is not provided, the value {"PROPAGATE"}
+  its value is not one of `"NULL"`, `"PROPAGATE"`, or `"HALT"`, then a _request
+  error_ must be raised. If {onError} is not provided, the value `"PROPAGATE"`
   will be used.
 - {operationName} (optional): The name of the Operation in the Document to
   execute.
@@ -635,17 +635,17 @@ raises an _execution error_, the error must be added to the {"errors"} list in
 the _execution result_ and then handled according to the _error behavior_ of the
 request:
 
-- {"NULL"}: The _response position_ must be set to {null}, even if such position
+- `"NULL"`: The _response position_ must be set to {null}, even if such position
   is indicated by the schema to be non-nullable. (The client is responsible for
   interpreting this {null} in conjunction with the {"errors"} list to
   distinguish error results from intentional {null} values.)
-- {"PROPAGATE"}: The _execution error_ must propagate to the parent _response
+- `"PROPAGATE"`: The _execution error_ must propagate to the parent _response
   position_ (the entire selection set in the case of a field, or the entire list
   in the case of a list position). The parent position resolves to {null} if
   allowed, or else the error is further propagated to a parent response
   position. Any sibling response positions that have not yet executed or have
   not yet yielded a value may be cancelled to avoid unnecessary work.
-- {"HALT"}: The current {ExecuteRootSelectionSet()} must be aborted immediately
+- `"HALT"`: The current {ExecuteRootSelectionSet()} must be aborted immediately
   and must yield an execution result with an {"errors"} list consisting of this
   _execution error_ only and the {"data"} entry set to {null}. Any _response
   position_ that has not yet executed or has not yet yielded a value may be
@@ -959,9 +959,9 @@ has already been added to the {"errors"} list in the _execution result_, the
 errors list during execution must have a unique _response path_.
 
 :: The _error behavior_ of a request indicates how an _execution error_ is
-handled; valid values are {"NULL"}, {"PROPAGATE"} and {"HALT"}. The _error
+handled; valid values are `"NULL"`, `"PROPAGATE"` and `"HALT"`. The _error
 behavior_ for a _request_ should be specified using the {onError} attribute of
-the request; if unspecified, the _error behavior_ is {"PROPAGATE"}.
+the request; if unspecified, the _error behavior_ is `"PROPAGATE"`.
 
 Regardless of error behavior, if a _response position_ with a non-null type
 results in {null} due to the result of {ResolveFieldValue()} then an execution
@@ -972,18 +972,18 @@ during execution.
 
 The following sections describe the behavior of each valid value:
 
-**{"NULL"}**
+**`"NULL"`**
 
-With {"NULL"}, a `Non-Null` _response position_ will have the value {null} if
+With `"NULL"`, a `Non-Null` _response position_ will have the value {null} if
 and only if an error occurred at that position.
 
 Note: Clients must inspect the {"errors"} list and use the {"path"} of each
 error result to distinguish between intentional {null} values and those
 resulting from an _execution error_.
 
-**{"PROPAGATE"}**
+**`"PROPAGATE"`**
 
-With {"PROPAGATE"}, a `Non-Null` _response position_ must not contain {null} in
+With `"PROPAGATE"`, a `Non-Null` _response position_ must not contain {null} in
 the _response_.
 
 If the result of resolving a _response position_ is {null} (either due to the
@@ -1007,9 +1007,9 @@ If every _response position_ from the root of the request to the source of the
 execution error has a `Non-Null` type, then the {"data"} entry in the _execution
 result_ should be {null}.
 
-**{"HALT"}**
+**`"HALT"`**
 
-With {"HALT"}, {ExecuteRootSelectionSet()} must cease immediately that the first
+With `"HALT"`, {ExecuteRootSelectionSet()} must cease immediately that the first
 _execution error_ is raised. That error must be added to the {"errors"} list,
 and {"data"} must be {null}.
 
