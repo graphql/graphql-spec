@@ -117,6 +117,18 @@ found at `["hero", "friends"]`, the hero's first friend at
 `["hero", "friends", 0]` and that friend's name at
 `["hero", "friends", 0, "name"]`.
 
+### Response Path Nullability
+
+Every non-empty prefix of a _response path_ is itself a response path and
+identifies a _response position_. A _response position_ is non-null if the type
+at that position is a Non-Null type.
+
+:: The _response path nullability_ of a _response path_ is a list of boolean
+values having the same length as the response path. Each value corresponds to
+the _response position_ identified by the _response path_ prefix ending at the
+same index: the value is {true} if that response position is non-null, and
+{false} otherwise.
+
 ### Data
 
 The {"data"} entry in the _execution result_ will be the result of the request's
@@ -178,6 +190,10 @@ An _execution error_ must occur at a specific _response position_, and may occur
 in any response position. The response position of an execution error is
 indicated via a _response path_ in the error response's {"path"} entry.
 
+The error response's {"pathNonNull"} entry, if present, indicates the _response
+path nullability_ of the execution error's _response path_. This entry is
+required when the _error behavior_ is `"NULL"`, and optional otherwise.
+
 When an execution error is raised at a given _response position_, then that
 response position must not be present within the _response_ {"data"} entry
 (except {null}), and the {"errors"} entry must include the error. Nested
@@ -203,11 +219,22 @@ describes the _response position_ which raised the error. This allows clients to
 identify whether a {null} resolved result is a true value or the result of an
 _execution error_.
 
+An error with a {"path"} entry may contain a {"pathNonNull"} entry; this entry
+is required when the _error behavior_ is `"NULL"`, and optional otherwise. When
+present, {"pathNonNull"} must contain the _response path nullability_ for the
+error's {"path"}. An error without a {"path"} entry must omit {"pathNonNull"}.
+
+Note: The {"pathNonNull"} entry enables clients to issue a request using the
+`"NULL"` _error behavior_ and reproduce any _error behavior_ locally. Without
+this, to reproduce the {"PROPAGATE"} behavior the client would need to be able
+to independently determine the nullable positions in a GraphQL response (for
+example, through schema and request knowledge).
+
 For example, if fetching one of the friends' names fails in the following
 operation:
 
 ```graphql example
-{
+query episodeHero($episode: Int!) {
   hero(episode: $episode) {
     name
     heroFriends: friends {
@@ -218,7 +245,21 @@ operation:
 }
 ```
 
-The response might look like:
+Against the following schema:
+
+```graphql example
+type Query {
+  hero(episode: Int!): Hero
+}
+
+type Hero {
+  id: ID!
+  name: String
+  friends: [Hero]!
+}
+```
+
+With the `"NULL"` _error behavior_, the response might look like:
 
 ```json example
 {
@@ -226,7 +267,8 @@ The response might look like:
     {
       "message": "Name for character with ID 1002 could not be fetched.",
       "locations": [{ "line": 6, "column": 7 }],
-      "path": ["hero", "heroFriends", 1, "name"]
+      "path": ["hero", "heroFriends", 1, "name"],
+      "pathNonNull": [false, true, false, false]
     }
   ],
   "data": {
@@ -251,14 +293,16 @@ The response might look like:
 }
 ```
 
-If the field which experienced an error was declared as `Non-Null`, the `null`
-result will bubble up to the next nullable field. In that case, the `path` for
-the error should include the full path to the result field where the error was
-raised, even if that field is not present in the response.
+With `"NULL_BARE"`, the response above could omit {"pathNonNull"} from the
+error.
+
+With `"PROPAGATE"`, if the field which experienced an error was declared as
+`Non-Null`, the `null` result will bubble up to the next nullable field. In that
+case, the `path` for the error should include the full path to the result field
+where the error was raised, even if that field is not present in the response.
 
 For example, if the `name` field from above had declared a `Non-Null` return
-type in the schema, the result would look different but the error reported would
-be the same:
+type in the schema, the result with `"PROPAGATE"` would be:
 
 ```json example
 {
