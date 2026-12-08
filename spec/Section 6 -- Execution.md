@@ -639,9 +639,9 @@ request:
   is indicated by the schema to be non-nullable. (The client is responsible for
   interpreting this {null} in conjunction with the {"errors"} list to
   distinguish error results from intentional {null} values.)
-- `"NULL_BARE"`: As `"NULL"`, but omits {"pathNonNull"} from errors. (Suitable
-  for clients that can determine independently the positions in a response that
-  are nullable.)
+- `"NULL_BARE"`: As `"NULL"`, but may omit {"pathNonNull"} from errors.
+  (Suitable for clients that can determine independently the positions in a
+  response that are nullable.)
 - `"PROPAGATE"`: The _execution error_ must propagate to the parent _response
   position_ (the entire selection set in the case of a field, or the entire list
   in the case of a list position). The parent position resolves to {null} if
