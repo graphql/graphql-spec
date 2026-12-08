@@ -10,9 +10,9 @@ A GraphQL service generates a response from a request via execution.
 - {onError} (recommended): The _error behavior_ to apply to the request; see
   [Handling Execution Errors](#sec-Handling-Execution-Errors). Clients should
   provide {onError} as part of a GraphQL request. If {onError} is provided and
-  its value is not one of `"NULL"`, `"PROPAGATE"`, or `"HALT"`, then a _request
-  error_ must be raised. If {onError} is not provided, the value `"PROPAGATE"`
-  will be used.
+  its value is not one of `"NULL"`, `"NULL_BARE"`, `"PROPAGATE"`, or `"HALT"`,
+  then a _request error_ must be raised. If {onError} is not provided, the value
+  `"PROPAGATE"` will be used.
 - {operationName} (optional): The name of the Operation in the Document to
   execute.
 - {variableValues} (optional): Values for any Variables defined by the
@@ -639,6 +639,9 @@ request:
   is indicated by the schema to be non-nullable. (The client is responsible for
   interpreting this {null} in conjunction with the {"errors"} list to
   distinguish error results from intentional {null} values.)
+- `"NULL_BARE"`: As `"NULL"`, but omits {"pathNonNull"} from errors. (Suitable
+  for clients that can determine independently the positions in a response that
+  are nullable.)
 - `"PROPAGATE"`: The _execution error_ must propagate to the parent _response
   position_ (the entire selection set in the case of a field, or the entire list
   in the case of a list position). The parent position resolves to {null} if
@@ -959,9 +962,9 @@ has already been added to the {"errors"} list in the _execution result_, the
 errors list during execution must have a unique _response path_.
 
 :: The _error behavior_ of a request indicates how an _execution error_ is
-handled; valid values are `"NULL"`, `"PROPAGATE"` and `"HALT"`. The _error
-behavior_ for a _request_ should be specified using the {onError} attribute of
-the request; if unspecified, the _error behavior_ is `"PROPAGATE"`.
+handled; valid values are `"NULL"`, `"NULL_BARE"`, `"PROPAGATE"` and `"HALT"`.
+The _error behavior_ for a _request_ should be specified using the {onError}
+attribute of the request; if unspecified, the _error behavior_ is `"PROPAGATE"`.
 
 Regardless of error behavior, if a _response position_ with a non-null type
 results in {null} due to the result of {ResolveFieldValue()} then an execution
@@ -980,6 +983,22 @@ and only if an error occurred at that position.
 Note: Clients must inspect the {"errors"} list and use the {"path"} of each
 error result to distinguish between intentional {null} values and those
 resulting from an _execution error_.
+
+With `"NULL"`, each _execution error_ must include the {"pathNonNull"} entry
+described in [Errors](#sec-Errors).
+
+Note: Clients may use this to reproduce the `"PROPAGATE"` behavior locally,
+without needing knowledge of the schema.
+
+**`"NULL_BARE"`**
+
+`"NULL_BARE"` behaves as `"NULL"`, with the sole difference that implementation
+of {"pathNonNull"} is not required.
+
+Note: This mode is suitable for clients that do not wish to reproduce the
+`"PROPAGATE"` behavior locally, or for clients that can independently determine
+the nullable positions in a GraphQL response through schema and request
+knowledge.
 
 **`"PROPAGATE"`**
 

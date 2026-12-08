@@ -188,9 +188,11 @@ An execution error is typically the fault of a GraphQL service.
 
 An _execution error_ must occur at a specific _response position_, and may occur
 in any response position. The response position of an execution error is
-indicated via a _response path_ in the error response's {"path"} entry. The
-_response path nullability_ of that response path is indicated via the error's
-{"pathNonNull"} entry.
+indicated via a _response path_ in the error response's {"path"} entry.
+
+The error response's {"pathNonNull"} entry, if present, indicates the _response
+path nullability_ of the execution error's _response path_. This entry is
+required when the _error behavior_ is `"NULL"`, and optional otherwise.
 
 When an execution error is raised at a given _response position_, then that
 response position must not be present within the _response_ {"data"} entry
@@ -215,12 +217,18 @@ If an error can be associated to a particular field in the GraphQL result, it
 must contain an entry with the key {"path"} with a _response path_ which
 describes the _response position_ which raised the error. This allows clients to
 identify whether a {null} resolved result is a true value or the result of an
-_execution error_. It must also contain an entry with the key {"pathNonNull"}
-with the _response path nullability_ for that path. This enables clients to
-implement advanced error handling behavior: for example, a client could issue a
-request using the `"NULL"` _error behavior_ and then reproduce any _error
-behavior_ locally, something that would otherwise require access to both the
-schema and the request document.
+_execution error_.
+
+An error with a {"path"} entry may contain a {"pathNonNull"} entry; this entry
+is required when the _error behavior_ is `"NULL"`, and optional otherwise. When
+present, {"pathNonNull"} must contain the _response path nullability_ for the
+error's {"path"}. An error without a {"path"} entry must omit {"pathNonNull"}.
+
+Note: The {"pathNonNull"} entry enables clients to issue a request using the
+`"NULL"` _error behavior_ and reproduce any _error behavior_ locally. Without
+this, to reproduce the {"PROPAGATE"} behavior the client would need to be able
+to independently determine the nullable positions in a GraphQL response (for
+example, through schema and request knowledge).
 
 For example, if fetching one of the friends' names fails in the following
 operation:
@@ -251,7 +259,7 @@ type Hero {
 }
 ```
 
-The response might look like:
+With the `"NULL"` _error behavior_, the response might look like:
 
 ```json example
 {
@@ -285,14 +293,16 @@ The response might look like:
 }
 ```
 
-If the field which experienced an error was declared as `Non-Null`, the `null`
-result will bubble up to the next nullable field. In that case, the `path` for
-the error should include the full path to the result field where the error was
-raised, even if that field is not present in the response.
+With `"NULL_BARE"`, the response above could omit {"pathNonNull"} from the
+error.
+
+With `"PROPAGATE"`, if the field which experienced an error was declared as
+`Non-Null`, the `null` result will bubble up to the next nullable field. In that
+case, the `path` for the error should include the full path to the result field
+where the error was raised, even if that field is not present in the response.
 
 For example, if the `name` field from above had declared a `Non-Null` return
-type in the schema, the result would look different but the error reported would
-be the same except the corresponding entry in {"pathNonNull"}:
+type in the schema, the result with `"PROPAGATE"` would be:
 
 ```json example
 {
@@ -300,8 +310,7 @@ be the same except the corresponding entry in {"pathNonNull"}:
     {
       "message": "Name for character with ID 1002 could not be fetched.",
       "locations": [{ "line": 6, "column": 7 }],
-      "path": ["hero", "heroFriends", 1, "name"],
-      "pathNonNull": [false, true, false, true]
+      "path": ["hero", "heroFriends", 1, "name"]
     }
   ],
   "data": {
@@ -335,7 +344,6 @@ see fit, and there are no additional restrictions on its contents.
       "message": "Name for character with ID 1002 could not be fetched.",
       "locations": [{ "line": 6, "column": 7 }],
       "path": ["hero", "heroFriends", 1, "name"],
-      "pathNonNull": [false, true, false, false],
       "extensions": {
         "code": "CAN_NOT_FETCH_BY_ID",
         "timestamp": "Fri Feb 9 14:33:09 UTC 2018"
@@ -360,7 +368,6 @@ discouraged.
       "message": "Name for character with ID 1002 could not be fetched.",
       "locations": [{ "line": 6, "column": 7 }],
       "path": ["hero", "heroFriends", 1, "name"],
-      "pathNonNull": [false, true, false, false],
       "code": "CAN_NOT_FETCH_BY_ID",
       "timestamp": "Fri Feb 9 14:33:09 UTC 2018"
     }
