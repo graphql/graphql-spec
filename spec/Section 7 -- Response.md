@@ -117,18 +117,6 @@ found at `["hero", "friends"]`, the hero's first friend at
 `["hero", "friends", 0]` and that friend's name at
 `["hero", "friends", 0, "name"]`.
 
-### Response Path Nullability
-
-Every non-empty prefix of a _response path_ is itself a response path and
-identifies a _response position_. A _response position_ is non-null if the type
-at that position is a Non-Null type.
-
-:: The _response path nullability_ of a _response path_ is a list of boolean
-values having the same length as the response path. Each value corresponds to
-the _response position_ identified by the _response path_ prefix ending at the
-same index: the value is {true} if that response position is non-null, and
-{false} otherwise.
-
 ### Data
 
 The {"data"} entry in the _execution result_ will be the result of the request's
@@ -190,10 +178,6 @@ An _execution error_ must occur at a specific _response position_, and may occur
 in any response position. The response position of an execution error is
 indicated via a _response path_ in the error response's {"path"} entry.
 
-The error response's {"pathNonNull"} entry, if present, indicates the _response
-path nullability_ of the execution error's _response path_. This entry is
-required when the _error behavior_ is `"NULL"`, and optional otherwise.
-
 When an execution error is raised at a given _response position_, then that
 response position must not be present within the _response_ {"data"} entry
 (except {null}), and the {"errors"} entry must include the error. Nested
@@ -201,34 +185,36 @@ execution is halted and sibling execution attempts to continue, producing
 partial result (see
 [Handling Execution Errors](#sec-Handling-Execution-Errors)).
 
+:: An _error result_ is a map describing a _request error_ or an _execution
+error_ raised during a request.
+
 **Error Result Format**
 
-Every error must contain an entry with the key {"message"} with a string
-description of the error intended for the developer as a guide to understand and
-correct the error.
+Every _error result_ must contain an entry with the key {"message"} with a
+string description of the error intended for the developer as a guide to
+understand and correct the error.
 
-If an error can be associated to a particular point in the requested GraphQL
-document, it should contain an entry with the key {"locations"} with a list of
-locations, where each location is a map with the keys {"line"} and {"column"},
-both positive numbers starting from `1` which describe the beginning of an
-associated syntax element.
+If an _error result_ can be associated to a particular point in the requested
+GraphQL document, it should contain an entry with the key {"locations"} with a
+list of locations, where each location is a map with the keys {"line"} and
+{"column"}, both positive numbers starting from `1` which describe the beginning
+of an associated syntax element.
 
-If an error can be associated to a particular field in the GraphQL result, it
-must contain an entry with the key {"path"} with a _response path_ which
-describes the _response position_ which raised the error. This allows clients to
-identify whether a {null} resolved result is a true value or the result of an
-_execution error_.
+If an _error result_ can be associated to a particular field in the GraphQL
+result, it must contain an entry with the key {"path"} with a _response path_
+which describes the _response position_ which raised the error. This allows
+clients to identify whether a {null} resolved result is a true value or the
+result of an _execution error_.
 
-An error with a {"path"} entry may contain a {"pathNonNull"} entry; this entry
-is required when the _error behavior_ is `"NULL"`, and optional otherwise. When
-present, {"pathNonNull"} must contain the _response path nullability_ for the
-error's {"path"}. An error without a {"path"} entry must omit {"pathNonNull"}.
+An _error result_ relating to an _execution error_ must include a {"stops"}
+entry when the _error behavior_ is `"DELEGATE"`, and may include it otherwise.
+This entry lists, in ascending order, the zero-based indices of all nullable
+_response positions_ that make up the _response path_ for the error. An _error
+result_ without a {"path"} entry must omit {"stops"}.
 
-Note: The {"pathNonNull"} entry enables clients to issue a request using the
-`"NULL"` _error behavior_ and reproduce any _error behavior_ locally. Without
-this, to reproduce the {"PROPAGATE"} behavior the client would need to be able
-to independently determine the nullable positions in a GraphQL response (for
-example, through schema and request knowledge).
+Note: A client using `"DELEGATE"` can reproduce `"PROPAGATE"` locally by setting
+the position identified by the last index in {"stops"} to {null}. If {"stops"}
+is empty, propagation reaches the root and {"data"} becomes {null}.
 
 For example, if fetching one of the friends' names fails in the following
 operation:
@@ -259,7 +245,7 @@ type Hero {
 }
 ```
 
-With the `"NULL"` _error behavior_, the response might look like:
+With the `"DELEGATE"` _error behavior_, the response might look like:
 
 ```json example
 {
@@ -268,7 +254,7 @@ With the `"NULL"` _error behavior_, the response might look like:
       "message": "Name for character with ID 1002 could not be fetched.",
       "locations": [{ "line": 6, "column": 7 }],
       "path": ["hero", "heroFriends", 1, "name"],
-      "pathNonNull": [false, true, false, false]
+      "stops": [0, 2, 3]
     }
   ],
   "data": {
@@ -293,13 +279,17 @@ With the `"NULL"` _error behavior_, the response might look like:
 }
 ```
 
-With `"NULL_BARE"`, the response above could omit {"pathNonNull"} from the
-error.
+Here, {"stops"} includes the indices of the `hero` field, the second item in
+`heroFriends`, and that item's `name` field. The `heroFriends` field itself has
+a Non-Null list type, so its index is omitted.
+
+With `"NULL"`, the _error result_ above could omit {"stops"}.
 
 With `"PROPAGATE"`, if the field which experienced an error was declared as
 `Non-Null`, the `null` result will bubble up to the next nullable field. In that
-case, the `path` for the error should include the full path to the result field
-where the error was raised, even if that field is not present in the response.
+case, the {"path"} entry in the _error result_ should include the full path to
+the result field where the error was raised, even if that field is not present
+in the response.
 
 For example, if the `name` field from above had declared a `Non-Null` return
 type in the schema, the result with `"PROPAGATE"` would be:
