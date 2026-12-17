@@ -4,8 +4,8 @@ When a GraphQL service receives a _request_, it must return a well-formed
 response. The service's response describes the result of executing the requested
 operation if successful, and describes any errors raised during the request.
 
-A response may contain both a partial response as well as a list of errors in
-the case that any _execution error_ was raised and replaced with {null}.
+A response may contain both partial response data and a list of error results in
+the case that any _execution error_ was raised.
 
 ## Response Format
 
@@ -26,9 +26,10 @@ this entry is described in the "Data" section.
 
 If any errors are raised during _operation execution_, the _execution result_
 must contain an entry with key {"errors"}. The value of this entry must be a
-non-empty list of _execution error_ raised during operation execution. Each
-error must be a map as described in the "Errors" section below. If the request
-completed without raising any errors, this entry must not be present.
+non-empty list containing the _error result_ for each _execution error_ raised
+during operation execution. Each _error result_ must be a map as described in
+the "Errors" section below. If execution completed without raising any errors,
+this entry must not be present.
 
 Note: When {"errors"} is present in an _execution result_, it may be helpful for
 it to appear first when serialized to make it more apparent that errors are
@@ -57,10 +58,10 @@ proceeding.
 A _request error result_ must be a map.
 
 The _request error result_ map must contain an entry with key {"errors"}. The
-value of this entry must be a non-empty list of _request error_ raised during
-the _request_. It must contain at least one _request error_ indicating why no
-data was able to be returned. Each error must be a map as described in the
-"Errors" section below.
+value of this entry must be a non-empty list containing the _error result_ for
+each _request error_ raised during the _request_. It must contain at least one
+_error result_ indicating why no data was able to be returned. Each _error
+result_ must be a map as described in the "Errors" section below.
 
 Note: It may be helpful for the {"errors"} key to appear first when serialized
 to make it more apparent that errors are present.
@@ -83,7 +84,7 @@ nested) List value evaluated by {CompleteValue()}. Each response position is
 uniquely identifiable via a _response path_.
 
 Note: A _response position_ may be omitted from the _execution result_ due to
-error propagation.
+error propagation or because execution was halted.
 
 :: A _response path_ uniquely identifies a _response position_ via a list of
 path segments (response names or list indices) starting at the root of the
@@ -120,9 +121,9 @@ found at `["hero", "friends"]`, the hero's first friend at
 ### Data
 
 The {"data"} entry in the _execution result_ will be the result of the request's
-_operation execution_. If the operation was a query, this output will be an
-object of the query root operation type; if the operation was a mutation, this
-output will be an object of the mutation root operation type.
+_operation execution_. If the operation was a query, this output will be {null}
+or an object of the query root operation type; if the operation was a mutation,
+this output will be {null} or an object of the mutation root operation type.
 
 The response data is the result of accumulating the resolved result of all
 response positions during execution.
@@ -131,17 +132,18 @@ If an error was raised before _operation execution_ begins, the _response_ must
 be a _request error result_ which will result in no response data.
 
 If an error was raised during _operation execution_ that prevented a valid
-response, the {"data"} entry in the response should be `null`.
+response, the {"data"} entry in the response should be `null`. With `"HALT"`,
+the {"data"} entry must be {null} if any _execution error_ is raised.
 
 Note: Request errors (including those raised during {ExecuteRequest()}) occur
 before _operation execution_ begins; when a request error is raised the {"data"}
-entry should not be present in the result.
+entry must not be present in the result.
 
 ### Errors
 
 The {"errors"} entry in the _execution result_ or _request error result_ is a
-non-empty list of errors raised during the _request_, where each error is a map
-of data described by the error result format below.
+non-empty list of error results for errors raised during the _request_, where
+each _error result_ is a map of data described by the error result format below.
 
 **Request Errors**
 
@@ -156,7 +158,8 @@ A request error is typically the fault of the requesting client.
 
 If a request error is raised, the _response_ must be a _request error result_.
 The {"data"} entry in this map must not be present, the {"errors"} entry must
-include the error, and request execution should be halted.
+include the corresponding _error result_, and request execution should be
+halted.
 
 **Execution Errors**
 
@@ -165,9 +168,9 @@ include the error, and request execution should be halted.
 </a>
 
 :: An _execution error_ is an error raised during the execution of a particular
-field which results in partial response data. This may occur due to failure to
-coerce the arguments for the field, an internal error during value resolution,
-or failure to coerce the resulting value.
+field which may result in partial response data. This may occur due to failure
+to coerce the arguments for the field, an internal error during value
+resolution, or failure to coerce the resulting value.
 
 Note: In previous versions of this specification _execution error_ was called
 _field error_.
@@ -176,38 +179,57 @@ An execution error is typically the fault of a GraphQL service.
 
 An _execution error_ must occur at a specific _response position_, and may occur
 in any response position. The response position of an execution error is
-indicated via a _response path_ in the error response's {"path"} entry.
+indicated via a _response path_ in the {"path"} entry of the corresponding
+_error result_.
 
 When an execution error is raised at a given _response position_, then that
 response position must not be present within the _response_ {"data"} entry
-(except {null}), and the {"errors"} entry must include the error. Nested
-execution is halted and sibling execution attempts to continue, producing
-partial result (see
+(except {null}), and the {"errors"} entry must include the corresponding _error
+result_. Nested execution is halted and sibling execution may continue depending
+on the _error behavior_ (see
 [Handling Execution Errors](#sec-Handling-Execution-Errors)).
 
 **Error Result Format**
 
-Every error must contain an entry with the key {"message"} with a string
-description of the error intended for the developer as a guide to understand and
-correct the error.
+:: An _error result_ is a map describing a _request error_ or an _execution
+error_ raised during a request.
 
-If an error can be associated to a particular point in the requested GraphQL
-document, it should contain an entry with the key {"locations"} with a list of
-locations, where each location is a map with the keys {"line"} and {"column"},
-both positive numbers starting from `1` which describe the beginning of an
-associated syntax element.
+Every _error result_ must contain an entry with the key {"message"} with a
+string description of the error intended for the developer as a guide to
+understand and correct the error.
 
-If an error can be associated to a particular field in the GraphQL result, it
-must contain an entry with the key {"path"} with a _response path_ which
-describes the _response position_ which raised the error. This allows clients to
-identify whether a {null} resolved result is a true value or the result of an
-_execution error_.
+If an _error result_ can be associated with a particular point in the requested
+GraphQL document, it should contain an entry with the key {"locations"} with a
+list of locations, where each location is a map with the keys {"line"} and
+{"column"}, both positive numbers starting from `1` which describe the beginning
+of an associated syntax element.
+
+If an _error result_ can be associated with a particular field in the GraphQL
+result, it must contain an entry with the key {"path"} with a _response path_
+which describes the _response position_ which raised the error. This allows
+clients to distinguish response positions that resolved to {null} without error
+from those that raised an _execution error_. The _error result_ for an
+_execution error_ must contain the {"path"} entry. An _error result_ for a
+_request error_ may contain a {"path"} entry if the error is associated with a
+particular field, for example if {CreateSourceEventStream()} fails for a
+subscription field.
+
+An _error result_ with a {"path"} entry must include a {"stops"} entry when the
+_error behavior_ is `"DELEGATE"`, and may include it otherwise. When present,
+{"stops"} must be a list containing, in ascending order, the zero-based indices
+into {"path"} corresponding to every nullable _response position_ along the
+_response path_. The root is always an implicit stop and has no index in
+{"path"}. An _error result_ without a {"path"} entry must omit {"stops"}.
+
+Note: A client using `"DELEGATE"` can perform error propagation locally by
+setting the position identified by the last index in {"stops"} to {null}. If
+{"stops"} is empty, propagation reaches the root and {"data"} becomes {null}.
 
 For example, if fetching one of the friends' names fails in the following
 operation:
 
 ```graphql example
-{
+query episodeHero($episode: Int!) {
   hero(episode: $episode) {
     name
     heroFriends: friends {
@@ -218,7 +240,21 @@ operation:
 }
 ```
 
-The response might look like:
+Against the following schema:
+
+```graphql example
+type Query {
+  hero(episode: Int!): Hero
+}
+
+type Hero {
+  id: ID!
+  name: String
+  friends: [Hero]!
+}
+```
+
+With the `"DELEGATE"` _error behavior_, the response might look like:
 
 ```json example
 {
@@ -226,7 +262,8 @@ The response might look like:
     {
       "message": "Name for character with ID 1002 could not be fetched.",
       "locations": [{ "line": 6, "column": 7 }],
-      "path": ["hero", "heroFriends", 1, "name"]
+      "path": ["hero", "heroFriends", 1, "name"],
+      "stops": [0, 2, 3]
     }
   ],
   "data": {
@@ -251,14 +288,25 @@ The response might look like:
 }
 ```
 
-If the field which experienced an error was declared as `Non-Null`, the `null`
-result will bubble up to the next nullable field. In that case, the `path` for
-the error should include the full path to the result field where the error was
-raised, even if that field is not present in the response.
+Here, {"stops"} includes the indices of the `hero` field, the second item in
+`heroFriends`, and that item's `name` field. The `heroFriends` field itself has
+a Non-Null list type, so its index is omitted.
+
+Note: Had `Hero.name` been Non-Null, the result would be the same but with
+`"stops": [0, 2]`. To satisfy this Non-Null constraint, the client could replace
+the second friend with {null} before passing the data to the application,
+yielding a similar end result to the `"PROPAGATE"` example below.
+
+With `"NULL"`, the _error result_ above could omit {"stops"}.
+
+With `"PROPAGATE"`, if the field which experienced an error was declared as
+`Non-Null`, the `null` result will bubble up to the next nullable _response
+position_ or the root. In that case, the {"path"} entry in the _error result_
+must include the full path to the result field where the error was raised, even
+if that field is not present in the response.
 
 For example, if the `name` field from above had declared a `Non-Null` return
-type in the schema, the result would look different but the error reported would
-be the same:
+type in the schema, the result with `"PROPAGATE"` would be:
 
 ```json example
 {
@@ -288,10 +336,12 @@ be the same:
 }
 ```
 
-GraphQL services may provide an additional entry to errors with key
+GraphQL services may provide an additional entry to an _error result_ with key
 `extensions`. This entry, if set, must have a map as its value. This entry is
-reserved for implementers to add additional information to errors however they
-see fit, and there are no additional restrictions on its contents.
+reserved for implementers to add additional information to error results however
+they see fit, and there are no additional restrictions on its contents.
+
+For example, with `"HALT"`:
 
 ```json example
 {
@@ -305,7 +355,8 @@ see fit, and there are no additional restrictions on its contents.
         "timestamp": "Fri Feb 9 14:33:09 UTC 2018"
       }
     }
-  ]
+  ],
+  "data": null
 }
 ```
 
@@ -327,7 +378,8 @@ discouraged.
       "code": "CAN_NOT_FETCH_BY_ID",
       "timestamp": "Fri Feb 9 14:33:09 UTC 2018"
     }
-  ]
+  ],
+  "data": null
 }
 ```
 

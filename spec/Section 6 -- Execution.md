@@ -7,6 +7,12 @@ A GraphQL service generates a response from a request via execution.
 - {schema}: The schema to use, typically solely provided by the GraphQL service.
 - {document}: A {Document} which must contain GraphQL {OperationDefinition} and
   may contain {FragmentDefinition}.
+- {onError} (recommended): The _error behavior_ to apply to the request; see
+  [Handling Execution Errors](#sec-Handling-Execution-Errors). Clients should
+  provide {onError} as part of a GraphQL request. If {onError} is provided and
+  its value is not one of `"PROPAGATE"`, `"DELEGATE"`, `"NULL"`, or `"HALT"`,
+  then a _request error_ must be raised. If {onError} is not provided, the value
+  `"PROPAGATE"` will be used.
 - {operationName} (optional): The name of the Operation in the Document to
   execute.
 - {variableValues} (optional): Values for any Variables defined by the
@@ -21,6 +27,10 @@ A GraphQL service generates a response from a request via execution.
 Given this information, the result of {ExecuteRequest(schema, document,
 operationName, variableValues, initialValue)} produces the response, to be
 formatted according to the Response section below.
+
+Note: Previous versions of this specification did not define the {onError}
+request attribute. Clients should only include {onError} in the request if it is
+known that the service supports this property.
 
 Implementations should not add additional properties to a _request_, which may
 conflict with future editions of the GraphQL specification. Instead,
@@ -409,7 +419,7 @@ executionMode):
 - Let {data} be the result of running
   {ExecuteCollectedFields(collectedFieldsMap, objectType, initialValue,
   variableValues)} _serially_ if {executionMode} is {"serial"}, otherwise
-  _normally_ (allowing parallelization)).
+  _normally_ (allowing parallelization).
 - Let {errors} be the list of all _execution error_ raised while executing the
   selection set.
 - Return an unordered map containing {data} and {errors}.
@@ -620,14 +630,39 @@ section.
   <!-- Legacy link, this section was previously titled "Errors and Non-Null Fields" -->
 </a>
 
-If during {ExecuteCollectedFields()} a _response position_ with a non-null type
-raises an _execution error_ then that error must propagate to the parent
-response position (the entire selection set in the case of a field, or the
-entire list in the case of a list position), either resolving to {null} if
-allowed or being further propagated to a parent response position.
+If during {ExecuteCollectedFields()} a _response position_ raises an _execution
+error_, that error must be added to the {"errors"} list in the _execution
+result_. The _execution error_ must then be handled according to the _error
+behavior_ of the request:
 
-If this occurs, any sibling response positions which have not yet executed or
-have not yet yielded a value may be cancelled to avoid unnecessary work.
+- `"PROPAGATE"`: If the _response position_ is nullable, it must resolve to
+  {null}. Otherwise, the _execution error_ must propagate to the parent
+  _response position_ (the entire selection set in the case of a field, or the
+  entire list in the case of a list position). The parent position resolves to
+  {null} if allowed, or else the error is further propagated to a parent
+  response position. When the error propagates, any sibling response positions
+  that have not yet executed or have not yet yielded a value may be cancelled to
+  avoid unnecessary work.
+- `"HALT"`: The current {ExecuteRootSelectionSet()} must be aborted as soon as
+  the first _execution error_ is raised, and the {"data"} entry in the
+  _execution result_ must be {null}. Any _response position_ that has not yet
+  executed or has not yet yielded a value may be cancelled to avoid unnecessary
+  work. (Note: For a subscription operation, the underlying stream is not
+  terminated.)
+- `"DELEGATE"`: The service delegates handling of the _execution error_ to the
+  client. The _response position_ must be set to {null} even if its type is
+  non-null, and a {"stops"} entry must be included with each _error result_.
+- `"NULL"`: The service must set the _response position_ to {null} even if its
+  type is non-null. (Unlike `"DELEGATE"`, this error behavior permits omission
+  of the {"stops"} entry from each _error result_ and is thus only suitable for
+  clients that either do not offer error propagation to the application or can
+  independently determine the nullability of each _response position_.)
+
+With both `"DELEGATE"` and `"NULL"`, the client assumes responsibility for
+honoring the Non-Null type contract. To do so, the {"path"} of each _error
+result_ can be compared against the _response path_ of each {null} to
+differentiate response positions that raised an _execution error_ from those
+that resolved to {null} without error.
 
 Note: See [Handling Execution Errors](#sec-Handling-Execution-Errors) for more
 about this behavior.
@@ -923,28 +958,42 @@ ResolveAbstractType(abstractType, objectValue):
 </a>
 
 An _execution error_ is an error raised during field execution, value resolution
-or coercion, at a specific _response position_. While these errors must be
-reported in the response, they are "handled" by producing partial {"data"} in
+or coercion, at a specific _response position_. The error must be added to the
+{"errors"} list in the _execution result_. The _execution error_ is "handled"
+according to the _error behavior_ of the request.
+
+Note: An _execution error_ is distinct from a _request error_ which results in a
+response with no {"data"}.
+
+If a _response position_ resolves to {null} because of an execution error which
+has already been added to the {"errors"} list in the _execution result_, the
+{"errors"} list must not be further affected. That is, each error added to the
+errors list during execution must have a unique _response path_.
+
+:: The _error behavior_ of a request indicates how an _execution error_ is
+handled; valid values are `"PROPAGATE"`, `"DELEGATE"`, `"NULL"`, and `"HALT"`.
+The _error behavior_ for a _request_ should be specified using the {onError}
+attribute of the request; if unspecified, the _error behavior_ is `"PROPAGATE"`.
+
+Regardless of error behavior, if a _response position_ with a non-null type
+results in {null} due to the result of {ResolveFieldValue()} then an execution
+error must be raised at that position as specified in {CompleteValue()}.
+
+The _error behavior_ of a request applies to every _execution error_ raised
+during execution.
+
+The following sections describe the behavior of each valid value:
+
+**`"PROPAGATE"`**
+
+With `"PROPAGATE"`, a `Non-Null` _response position_ must not contain {null} in
 the _response_.
-
-Note: This is distinct from a _request error_ which results in a _request error
-result_ with no data.
-
-If an execution error is raised while resolving a field (either directly or
-nested inside any lists), it is handled as though the _response position_ at
-which the error occurred resolved to {null}, and the error must be added to the
-{"errors"} list in the _execution result_.
 
 If the result of resolving a _response position_ is {null} (either due to the
 result of {ResolveFieldValue()} or because an execution error was raised), and
 that position is of a `Non-Null` type, then an execution error is raised at that
 position. The error must be added to the {"errors"} list in the _execution
 result_.
-
-If a _response position_ resolves to {null} because of an execution error which
-has already been added to the {"errors"} list in the _execution result_, the
-{"errors"} list must not be further affected. That is, each error added to the
-errors list during execution must have a unique _response path_.
 
 Since `Non-Null` response positions cannot be {null}, execution errors are
 propagated to be handled by the parent _response position_. If the parent
@@ -960,3 +1009,39 @@ position_ must resolve to {null}. If the `List` type is also wrapped in a
 If every _response position_ from the root of the request to the source of the
 execution error has a `Non-Null` type, then the {"data"} entry in the _execution
 result_ should be {null}.
+
+**`"DELEGATE"`**
+
+With `"DELEGATE"`, the service delegates error handling to the client. A
+`Non-Null` _response position_ will have the value {null} if and only if an
+error occurred at that position.
+
+Note: To maintain the Non-Null type contract, clients must inspect the
+{"errors"} list and use the {"path"} of each _error result_ to distinguish
+between values that resolved to {null} without error and those resulting from an
+_execution error_.
+
+With `"DELEGATE"`, the _error result_ of each _execution error_ must include the
+{"stops"} entry described in [Errors](#sec-Errors).
+
+Note: A client can use {"path"} and {"stops"} to perform error propagation
+locally, without needing knowledge of the schema and operation.
+
+**`"NULL"`**
+
+`"NULL"` behaves as `"DELEGATE"`, with the sole difference that each _error
+result_ may omit the {"stops"} entry.
+
+Note: This mode is suitable for clients that do not wish to perform error
+propagation locally, or for clients that can independently determine the
+nullable positions in a GraphQL response through schema and request knowledge.
+
+**`"HALT"`**
+
+With `"HALT"`, {ExecuteRootSelectionSet()} must cease as soon as the first
+_execution error_ is raised. The error must be added to the {"errors"} list, and
+{"data"} must be {null}.
+
+Note: For subscription operations, processing of the current event ceases, but
+the subscription still remains in place and future events will be processed as
+normal.
