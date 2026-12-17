@@ -419,7 +419,7 @@ executionMode):
 - Let {data} be the result of running
   {ExecuteCollectedFields(collectedFieldsMap, objectType, initialValue,
   variableValues)} _serially_ if {executionMode} is {"serial"}, otherwise
-  _normally_ (allowing parallelization)).
+  _normally_ (allowing parallelization).
 - Let {errors} be the list of all _execution error_ raised while executing the
   selection set.
 - Return an unordered map containing {data} and {errors}.
