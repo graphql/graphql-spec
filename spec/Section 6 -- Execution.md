@@ -459,6 +459,9 @@ It contains the following information:
 - {field}: the field selection.
 - {deferUsage}: the _defer usage_ enclosing the selection, if any.
 
+Two _field detail_ are considered equal if their {field} and {deferUsage}
+entries are the same.
+
 :: A _visited fragment state_ is used to track already visited fragments. A
 visited fragment state is an unordered map of fragment names to a set of defer
 directive nodes. Each defer directive node in the set records a `@defer`
