@@ -445,7 +445,7 @@ The {CollectFields()} algorithm makes use of the following data types:
 collection; it contains the following information:
 
 - {deferDirective}: the defer directive node from the current Document.
-- {parentDeferUsage}: a defer usage corresponding to the `@defer` directive
+- {parentDeferUsage}: a _defer usage_ corresponding to the `@defer` directive
   enclosing this `@defer` directive, if any.
 
 The {parentDeferUsage} entry is used to build each distinct _execution group_ as
@@ -459,19 +459,20 @@ It contains the following information:
 - {field}: the field selection.
 - {deferUsage}: the _defer usage_ enclosing the selection, if any.
 
-:: A _visited fragment state_ is used to track already visited fragments.
-Fragments that are deferred should be skipped if they have already been visited
-in a non-deferred context, or have already been visited in the same deferred
-context. A visited fragment state is an unordered map of fragment names to a set
-of defer directive nodes. A {null} value in the value set represents a fragment
-that has already been visited in a non-deferred context.
+:: A _visited fragment state_ is used to track already visited fragments. A
+visited fragment state is an unordered map of fragment names to a set of defer
+directive nodes. Each defer directive node in the set records a `@defer`
+directive under which the fragment has been visited. A {null} value in the set
+records that the fragment has been visited outside of any `@defer` directive. A
+fragment spread is skipped if its fragment has been visited outside of any
+`@defer` directive, or has been visited under the same `@defer` directive.
 
 CollectFields(objectType, selectionSet, variableValues, deferUsage,
 visitedFragments):
 
 - If {visitedFragments} is not provided, initialize it to an empty map.
 - Initialize {collectedFieldsMap} to an empty ordered map of ordered sets.
-- Initialize {newDeferUsages} to an empty list.
+- Initialize {newDeferUsages} to an empty ordered set.
 - For each {selection} in {selectionSet}:
   - If {selection} provides the directive `@skip`, let {skipDirective} be that
     directive.
@@ -507,8 +508,9 @@ visitedFragments):
       - If {deferDirective} is in {visitedDeferSet}, continue with the next
         {selection} in {selectionSet}.
       - Let {parentDeferUsage} be {deferUsage}.
-      - Let {fragmentDeferUsage} be {deferDirective} and {parentDeferUsage}.
-      - Append {fragmentDeferUsage} to {newDeferUsages}.
+      - Let {fragmentDeferUsage} be a _defer usage_ consisting of
+        {deferDirective} and {parentDeferUsage}.
+      - Add {fragmentDeferUsage} to {newDeferUsages}.
       - Add {deferDirective} to {visitedDeferSet}.
     - Otherwise, if {deferUsage} is defined:
       - Let {deferDirective} be the corresponding entry on {deferUsage}.
@@ -535,7 +537,7 @@ visitedFragments):
         {collectedFieldsMap} for the key {responseName}; otherwise create the
         entry with an empty ordered set.
       - Add each item from {fragmentFieldSet} to {fieldsForResponseName}.
-    - Append all items in {fragmentNewDeferUsages} to {newDeferUsages}.
+    - Add each item from {fragmentNewDeferUsages} to {newDeferUsages}.
   - If {selection} is an {InlineFragment}:
     - Let {fragmentType} be the type condition on {selection}.
     - If {fragmentType} is not {null} and {DoesFragmentTypeApply(objectType,
@@ -548,11 +550,10 @@ visitedFragments):
       - Let {deferDirective} be that directive.
       - If this execution is for a subscription operation, raise an _execution
         error_.
-    - Otherwise let {deferDirective} be {null}.
-    - If {deferDirective} is not {null}:
       - Let {parentDeferUsage} be {deferUsage}.
-      - Let {fragmentDeferUsage} be {deferDirective} and {parentDeferUsage}.
-      - Append {fragmentDeferUsage} to {newDeferUsages}.
+      - Let {fragmentDeferUsage} be a _defer usage_ consisting of
+        {deferDirective} and {parentDeferUsage}.
+      - Add {fragmentDeferUsage} to {newDeferUsages}.
     - Otherwise, let {fragmentDeferUsage} be {deferUsage}.
     - Let {fragmentCollectedFieldsMap} and {fragmentNewDeferUsages} be the
       result of calling {CollectFields(objectType, fragmentSelectionSet,
@@ -563,7 +564,7 @@ visitedFragments):
         {collectedFieldsMap} for the key {responseName}; otherwise create the
         entry with an empty ordered set.
       - Add each item from {fragmentFieldSet} to {fieldsForResponseName}.
-    - Append all items in {fragmentNewDeferUsages} to {newDeferUsages}.
+    - Add each item from {fragmentNewDeferUsages} to {newDeferUsages}.
 - Return {collectedFieldsMap} and {newDeferUsages}.
 
 DoesFragmentTypeApply(objectType, fragmentType):
@@ -621,7 +622,7 @@ resolved in the same phase with the same value.
 CollectSubfields(objectType, fields, variableValues):
 
 - Let {collectedFieldsMap} be an empty ordered map of ordered sets.
-- Let {newDeferUsages} be an empty list.
+- Let {newDeferUsages} be an empty ordered set.
 - For each {fieldDetails} in {fields}:
   - Let {field} and {deferUsage} be the corresponding entries on {fieldDetails}.
   - Let {fieldSelectionSet} be the selection set of {field}.
@@ -633,11 +634,11 @@ CollectSubfields(objectType, fields, variableValues):
       {collectedFieldsMap} for the key {responseName}; otherwise create the
       entry with an empty ordered set.
     - Add each item from {subfields} to {fieldsForResponseName}.
-  - Append all items in {subNewDeferUsages} to {newDeferUsages}.
+  - Add each item from {subNewDeferUsages} to {newDeferUsages}.
 - Return {collectedFieldsMap} and {newDeferUsages}.
 
-Note: All the {fieldDetailsList} passed to {CollectSubfields()} share the same
-_response name_.
+Note: All the {fields} passed to {CollectSubfields()} share the same _response
+name_.
 
 ### Executing Collected Fields
 
