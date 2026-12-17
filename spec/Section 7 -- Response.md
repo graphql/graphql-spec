@@ -292,6 +292,11 @@ Here, {"stops"} includes the indices of the `hero` field, the second item in
 `heroFriends`, and that item's `name` field. The `heroFriends` field itself has
 a Non-Null list type, so its index is omitted.
 
+Note: Had `Hero.name` been Non-Null, the result would be the same but with
+`"stops": [0, 2]`. To satisfy this Non-Null constraint, the client could replace
+the second friend with `null` before passing the data to the application,
+yielding a similar end result to the "PROPAGATE" example below.
+
 With `"NULL"`, the _error result_ above could omit {"stops"}.
 
 With `"PROPAGATE"`, if the field which experienced an error was declared as
