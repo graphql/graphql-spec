@@ -412,8 +412,12 @@ Fields\:
 GraphQL types are nullable. The value {null} is a valid response for field type.
 
 A Non-Null type is a type modifier: it wraps another type instance in the
-`ofType` field. Non-null types do not allow {null} as a response, and indicate
-required inputs for arguments and input object fields.
+`ofType` field. Non-null types do not allow {null} as a successful result and
+indicate required inputs for arguments and input object fields.
+
+Note: A {null} at a non-null _response position_ in {"data"} can only occur when
+_error behavior_ is `"DELEGATE"` or `"NULL"`, and represents an _execution
+error_ reported at the same _response path_ in {"errors"}.
 
 The modified type in the `ofType` field may itself be a modified List type,
 allowing the representation of Non-Null of Lists. However it must not be a
