@@ -207,23 +207,23 @@ of an associated syntax element.
 If an _error result_ can be associated with a particular field in the GraphQL
 result, it must contain an entry with the key {"path"} with a _response path_
 which describes the _response position_ which raised the error. This allows
-clients to identify whether a {null} resolved result is a true value or the
-result of an _execution error_. The _error result_ for an _execution error_ must
-contain the {"path"} entry. An _error result_ for a _request error_ may contain
-a {"path"} entry if the error is associated with a particular field, for example
-if {CreateSourceEventStream()} fails for a subscription field.
+clients to distinguish response positions that resolved to {null} without error
+from those that raised an _execution error_. The _error result_ for an
+_execution error_ must contain the {"path"} entry. An _error result_ for a
+_request error_ may contain a {"path"} entry if the error is associated with a
+particular field, for example if {CreateSourceEventStream()} fails for a
+subscription field.
 
-An _error result_ relating to an _execution error_ must include a {"stops"}
-entry when the _error behavior_ is `"DELEGATE"`, and may include it otherwise.
-When present, {"stops"} must be a list containing, in ascending order, the
-zero-based indices into {"path"} corresponding to every nullable _response
-position_ along the _response path_. The root is always an implicit stop and has
-no index in {"path"}. An _error result_ without a {"path"} entry must omit
-{"stops"}.
+An _error result_ with a {"path"} entry must include a {"stops"} entry when the
+_error behavior_ is `"DELEGATE"`, and may include it otherwise. When present,
+{"stops"} must be a list containing, in ascending order, the zero-based indices
+into {"path"} corresponding to every nullable _response position_ along the
+_response path_. The root is always an implicit stop and has no index in
+{"path"}. An _error result_ without a {"path"} entry must omit {"stops"}.
 
-Note: A client using `"DELEGATE"` can reproduce `"PROPAGATE"` locally by setting
-the position identified by the last index in {"stops"} to {null}. If {"stops"}
-is empty, propagation reaches the root and {"data"} becomes {null}.
+Note: A client using `"DELEGATE"` can perform error propagation locally by
+setting the position identified by the last index in {"stops"} to {null}. If
+{"stops"} is empty, propagation reaches the root and {"data"} becomes {null}.
 
 For example, if fetching one of the friends' names fails in the following
 operation:
@@ -294,8 +294,8 @@ a Non-Null list type, so its index is omitted.
 
 Note: Had `Hero.name` been Non-Null, the result would be the same but with
 `"stops": [0, 2]`. To satisfy this Non-Null constraint, the client could replace
-the second friend with `null` before passing the data to the application,
-yielding a similar end result to the "PROPAGATE" example below.
+the second friend with {null} before passing the data to the application,
+yielding a similar end result to the `"PROPAGATE"` example below.
 
 With `"NULL"`, the _error result_ above could omit {"stops"}.
 

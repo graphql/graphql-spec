@@ -1928,14 +1928,14 @@ brackets like this: `pets: [Pet]`. Nesting lists is allowed: `matrix: [[Int]]`.
 **Result Coercion**
 
 GraphQL services must return an ordered list for a non-null result of a list
-type, if a reasonable coercion is not possible an _execution error_ must be
+type. If a reasonable coercion is not possible, an _execution error_ must be
 raised at the _response position_ of the list. Each item in the list must be the
 result of result coercion of the item type; if a reasonable coercion for an item
 is not possible, an _execution error_ must be raised at the associated _response
 position_ within the list.
 
 Note: See [Handling Execution Errors](#sec-Handling-Execution-Errors) for
-details of how _execution error_ are handled.
+details of how execution errors are handled.
 
 **Input Coercion**
 
@@ -2050,8 +2050,8 @@ types apply in a recursive fashion.
 
 For example, if the inner item type of a List is Non-Null (e.g. `[T!]`), then a
 {null} item raises an _execution error_. However, if the inner type of a
-Non-Null is a List (e.g. `[T]!`), then {null} is not accepted however an empty
-list or a {null} item are accepted.
+Non-Null is a List (e.g. `[T]!`), then the list itself cannot be {null}, but
+both an empty list and a list containing a {null} item are accepted.
 
 Following are examples of result coercion with various types and values:
 

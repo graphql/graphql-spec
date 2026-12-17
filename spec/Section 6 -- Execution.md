@@ -631,9 +631,9 @@ section.
 </a>
 
 If during {ExecuteCollectedFields()} a _response position_ raises an _execution
-error_, an _error result_ describing the error must be added to the {"errors"}
-list in the _execution result_. The _execution error_ must then be handled
-according to the _error behavior_ of the request:
+error_, that error must be added to the {"errors"} list in the _execution
+result_. The _execution error_ must then be handled according to the _error
+behavior_ of the request:
 
 - `"PROPAGATE"`: If the _response position_ is nullable, it must resolve to
   {null}. Otherwise, the _execution error_ must propagate to the parent
@@ -643,12 +643,12 @@ according to the _error behavior_ of the request:
   response position. When the error propagates, any sibling response positions
   that have not yet executed or have not yet yielded a value may be cancelled to
   avoid unnecessary work.
-- `"HALT"`: The current {ExecuteRootSelectionSet()} must be aborted immediately,
-  and must yield an _execution result_ with {"errors"} set to a list containing
-  only the corresponding _error result_, and {"data"} set to {null}. Any
-  _response position_ that has not yet executed or has not yet yielded a value
-  may be cancelled to avoid unnecessary work. (Note: For a subscription
-  operation, the underlying stream is not terminated.)
+- `"HALT"`: The current {ExecuteRootSelectionSet()} must be aborted as soon as
+  the first _execution error_ is raised, and the {"data"} entry in the
+  _execution result_ must be {null}. Any _response position_ that has not yet
+  executed or has not yet yielded a value may be cancelled to avoid unnecessary
+  work. (Note: For a subscription operation, the underlying stream is not
+  terminated.)
 - `"DELEGATE"`: The service delegates handling of the _execution error_ to the
   client. The _response position_ must be set to {null} even if its type is
   non-null, and a {"stops"} entry must be included with each _error result_.
@@ -958,9 +958,9 @@ ResolveAbstractType(abstractType, objectValue):
 </a>
 
 An _execution error_ is an error raised during field execution, value resolution
-or coercion, at a specific _response position_. The corresponding _error result_
-must be added to the {"errors"} list in the _execution result_. The _execution
-error_ is "handled" according to the _error behavior_ of the request.
+or coercion, at a specific _response position_. The error must be added to the
+{"errors"} list in the _execution result_. The _execution error_ is "handled"
+according to the _error behavior_ of the request.
 
 Note: An _execution error_ is distinct from a _request error_ which results in a
 response with no {"data"}.
@@ -1024,24 +1024,23 @@ _execution error_.
 With `"DELEGATE"`, the _error result_ of each _execution error_ must include the
 {"stops"} entry described in [Errors](#sec-Errors).
 
-Note: A client can use {"path"} and {"stops"} to reproduce the `"PROPAGATE"`
-behavior locally, without needing knowledge of the schema and operation.
+Note: A client can use {"path"} and {"stops"} to perform error propagation
+locally, without needing knowledge of the schema and operation.
 
 **`"NULL"`**
 
 `"NULL"` behaves as `"DELEGATE"`, with the sole difference that each _error
 result_ may omit the {"stops"} entry.
 
-Note: This mode is suitable for clients that do not wish to reproduce the
-`"PROPAGATE"` behavior locally, or for clients that can independently determine
-the nullable positions in a GraphQL response through schema and request
-knowledge.
+Note: This mode is suitable for clients that do not wish to perform error
+propagation locally, or for clients that can independently determine the
+nullable positions in a GraphQL response through schema and request knowledge.
 
 **`"HALT"`**
 
 With `"HALT"`, {ExecuteRootSelectionSet()} must cease as soon as the first
-_execution error_ is raised. The corresponding _error result_ must be added to
-the {"errors"} list, and {"data"} must be {null}.
+_execution error_ is raised. The error must be added to the {"errors"} list, and
+{"data"} must be {null}.
 
 Note: For subscription operations, processing of the current event ceases, but
 the subscription still remains in place and future events will be processed as
