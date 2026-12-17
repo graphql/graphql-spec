@@ -2055,18 +2055,18 @@ both an empty list and a list containing a {null} item are accepted.
 
 Following are examples of result coercion with various types and values:
 
-| Expected Type | Internal Value  | Coerced Result                      |
-| ------------- | --------------- | ----------------------------------- |
-| `[Int]`       | `[1, 2, 3]`     | `[1, 2, 3]`                         |
-| `[Int]`       | `null`          | `null`                              |
-| `[Int]`       | `[1, 2, null]`  | `[1, 2, null]`                      |
-| `[Int]`       | `[1, 2, Error]` | `[1, 2, null]` (With logged error)  |
-| `[Int]!`      | `[1, 2, 3]`     | `[1, 2, 3]`                         |
-| `[Int]!`      | `[1, 2, null]`  | `[1, 2, null]`                      |
-| `[Int]!`      | `[1, 2, Error]` | `[1, 2, null]` (With logged error)  |
-| `[Int!]`      | `[1, 2, 3]`     | `[1, 2, 3]`                         |
-| `[Int!]`      | `null`          | `null`                              |
-| `[Int!]!`     | `[1, 2, 3]`     | `[1, 2, 3]`                         |
+| Expected Type | Internal Value  | Coerced Result                     |
+| ------------- | --------------- | ---------------------------------- |
+| `[Int]`       | `[1, 2, 3]`     | `[1, 2, 3]`                        |
+| `[Int]`       | `null`          | `null`                             |
+| `[Int]`       | `[1, 2, null]`  | `[1, 2, null]`                     |
+| `[Int]`       | `[1, 2, Error]` | `[1, 2, null]` (With logged error) |
+| `[Int]!`      | `[1, 2, 3]`     | `[1, 2, 3]`                        |
+| `[Int]!`      | `[1, 2, null]`  | `[1, 2, null]`                     |
+| `[Int]!`      | `[1, 2, Error]` | `[1, 2, null]` (With logged error) |
+| `[Int!]`      | `[1, 2, 3]`     | `[1, 2, 3]`                        |
+| `[Int!]`      | `null`          | `null`                             |
+| `[Int!]!`     | `[1, 2, 3]`     | `[1, 2, 3]`                        |
 
 Using the default `"PROPAGATE"` _error behavior_, an _execution error_ will
 propagate:
