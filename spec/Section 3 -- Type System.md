@@ -347,9 +347,8 @@ scalar string returns either null or a singular string.
 A GraphQL schema may describe that a field represents a list of another type;
 the `List` type is provided for this reason, and wraps another type.
 
-Similarly, the `Non-Null` type wraps another type, and denotes that the
-resulting value will never be {null} (and that an _execution error_ cannot
-result in a {null} value).
+Similarly, the `Non-Null` type wraps another type, and denotes that a {null}
+result raises an _execution error_.
 
 These two types are referred to as "wrapping types"; non-wrapping types are
 referred to as "named types". A wrapping type has an underlying named type,
@@ -1928,21 +1927,15 @@ brackets like this: `pets: [Pet]`. Nesting lists is allowed: `matrix: [[Int]]`.
 
 **Result Coercion**
 
-GraphQL services must return an ordered list as the result of a list type. Each
-item in the list must be the result of a result coercion of the item type. If a
-reasonable coercion is not possible it must raise an _execution error_. In
-particular, if a non-list is returned, the coercion should fail, as this
-indicates a mismatch in expectations between the type system and the
-implementation.
+GraphQL services must return an ordered list for a non-null result of a list
+type, if a reasonable coercion is not possible an _execution error_ must be
+raised at the _response position_ of the list. Each item in the list must be the
+result of result coercion of the item type; if a reasonable coercion for an item
+is not possible, an _execution error_ must be raised at the associated _response
+position_ within the list.
 
-If a list's item type is nullable, then errors occurring during preparation or
-coercion of an individual item in the list must result in the value {null} at
-that position in the list along with an _execution error_ added to the response.
-If a list's item type is non-null, an execution error occurring at an individual
-item in the list must result in an execution error for the entire list.
-
-Note: See [Handling Execution Errors](#sec-Handling-Execution-Errors) for more
-about this behavior.
+Note: See [Handling Execution Errors](#sec-Handling-Execution-Errors) for
+details of how _execution error_ are handled.
 
 **Input Coercion**
 
@@ -1985,9 +1978,9 @@ to denote a field that uses a Non-Null type like this: `name: String!`.
 
 **Nullable vs. Optional**
 
-Fields are _always_ optional within the context of a _selection set_, a field
-may be omitted and the selection set is still valid. However fields that return
-Non-Null types will never return the value {null} if queried.
+Fields are _always_ optional within the context of a _selection set_; a field
+may be omitted and the selection set is still valid. However, fields that return
+Non-Null types raise an _execution error_ if they resolve to {null}.
 
 Inputs (such as field arguments), are always optional by default. However a
 non-null input type is required. In addition to not accepting the value {null},
@@ -2002,9 +1995,8 @@ performed. If that result was not {null}, then the result of coercing the
 Non-Null type is that result. If that result was {null}, then an _execution
 error_ must be raised.
 
-Note: When an _execution error_ is raised on a non-null _response position_, the
-error propagates to the parent _response position_. For more information on this
-process, see
+Note: For more information on how an _execution error_ raised at a non-null
+_response position_ is handled, see
 [Errors and Non-Null Types](#sec-Executing-Collected-Fields.Errors-and-Non-Null-Types)
 within the Execution section.
 
@@ -2056,10 +2048,10 @@ The List and Non-Null wrapping types can compose, representing more complex
 types. The rules for result coercion and input coercion of Lists and Non-Null
 types apply in a recursive fashion.
 
-For example if the inner item type of a List is Non-Null (e.g. `[T!]`), then
-that List may not contain any {null} items. However if the inner type of a
+For example, if the inner item type of a List is Non-Null (e.g. `[T!]`), then a
+{null} item raises an _execution error_. However, if the inner type of a
 Non-Null is a List (e.g. `[T]!`), then {null} is not accepted however an empty
-list is accepted.
+list or a {null} item are accepted.
 
 Following are examples of result coercion with various types and values:
 
@@ -2068,19 +2060,37 @@ Following are examples of result coercion with various types and values:
 | `[Int]`       | `[1, 2, 3]`     | `[1, 2, 3]`                         |
 | `[Int]`       | `null`          | `null`                              |
 | `[Int]`       | `[1, 2, null]`  | `[1, 2, null]`                      |
-| `[Int]`       | `[1, 2, Error]` | `[1, 2, null]` (With logged error)  |
+| `[Int]`       | `[1, 2, Error]` | `[1, 2, null]` (With logged error)  |
 | `[Int]!`      | `[1, 2, 3]`     | `[1, 2, 3]`                         |
-| `[Int]!`      | `null`          | Error: Value cannot be null         |
 | `[Int]!`      | `[1, 2, null]`  | `[1, 2, null]`                      |
 | `[Int]!`      | `[1, 2, Error]` | `[1, 2, null]` (With logged error)  |
 | `[Int!]`      | `[1, 2, 3]`     | `[1, 2, 3]`                         |
 | `[Int!]`      | `null`          | `null`                              |
+| `[Int!]!`     | `[1, 2, 3]`     | `[1, 2, 3]`                         |
+
+Using the default `"PROPAGATE"` _error behavior_, an _execution error_ will
+propagate:
+
+| Expected Type | Internal Value  | Coerced Result                      |
+| ------------- | --------------- | ----------------------------------- |
+| `[Int]!`      | `null`          | Error: Value cannot be null         |
 | `[Int!]`      | `[1, 2, null]`  | `null` (With logged coercion error) |
 | `[Int!]`      | `[1, 2, Error]` | `null` (With logged error)          |
-| `[Int!]!`     | `[1, 2, 3]`     | `[1, 2, 3]`                         |
 | `[Int!]!`     | `null`          | Error: Value cannot be null         |
 | `[Int!]!`     | `[1, 2, null]`  | Error: Item cannot be null          |
 | `[Int!]!`     | `[1, 2, Error]` | Error: Error occurred in item       |
+
+However, with the `"DELEGATE"` or `"NULL"` _error behavior_, errors do not
+propagate:
+
+| Expected Type | Internal Value  | Coerced Result                              |
+| ------------- | --------------- | ------------------------------------------- |
+| `[Int]!`      | `null`          | `null` (With logged coercion error)         |
+| `[Int!]`      | `[1, 2, null]`  | `[1, 2, null]` (With logged coercion error) |
+| `[Int!]`      | `[1, 2, Error]` | `[1, 2, null]` (With logged error)          |
+| `[Int!]!`     | `null`          | `null` (With logged coercion error)         |
+| `[Int!]!`     | `[1, 2, null]`  | `[1, 2, null]` (With logged coercion error) |
+| `[Int!]!`     | `[1, 2, Error]` | `[1, 2, null]` (With logged error)          |
 
 ## Directives
 
