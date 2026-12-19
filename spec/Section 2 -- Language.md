@@ -767,7 +767,7 @@ the TypeCondition is omitted, an inline fragment is considered to be of the same
 type as the enclosing context.
 
 ```graphql example
-query inlineFragmentNoType($expandedInfo: Boolean) {
+query inlineFragmentNoType($expandedInfo: Boolean!) {
   user(handle: "zuck") {
     id
     name

@@ -2037,7 +2037,7 @@ The value {null} cannot be provided to a non-null argument:
 
 A variable of a nullable type cannot be provided to a non-null argument:
 
-```graphql example
+```graphql counter-example
 query withNullableVariable($var: String) {
   fieldWithNonNullArg(nonNullArg: $var)
 }

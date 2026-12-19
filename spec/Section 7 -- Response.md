@@ -102,7 +102,7 @@ A single field execution may result in multiple response positions. For example,
 
 ```graphql example
 {
-  hero(episode: $episode) {
+  hero {
     name
     friends {
       name
@@ -208,7 +208,7 @@ operation:
 
 ```graphql example
 {
-  hero(episode: $episode) {
+  hero {
     name
     heroFriends: friends {
       id
