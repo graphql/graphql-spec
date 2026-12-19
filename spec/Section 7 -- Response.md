@@ -208,7 +208,7 @@ operation:
 
 ```graphql example
 {
-  hero(episode: $episode) {
+  hero {
     name
     heroFriends: friends {
       id
