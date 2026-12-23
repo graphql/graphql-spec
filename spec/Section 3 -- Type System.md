@@ -965,10 +965,10 @@ IsValidImplementation(type, implementedType):
        1. That named argument on {field} must accept the same type (invariant)
           as that named argument on {implementedField}.
     4. {field} may include additional arguments not defined in
-       {implementedField}, but any additional argument must not be required,
-       e.g. must not be of a non-nullable type.
+       {implementedField}, but any additional argument must not be required.
+       It must have a nullable type or a default value.
     5. {field} must return a type which is equal to or a sub-type of (covariant)
-       the return type of {implementedField} field's return type:
+       the return type of {implementedField}:
        1. Let {fieldType} be the return type of {field}.
        2. Let {implementedFieldType} be the return type of {implementedField}.
        3. {IsValidImplementationFieldType(fieldType, implementedFieldType)} must
