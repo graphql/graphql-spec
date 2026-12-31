@@ -247,7 +247,7 @@ chat room ID is the "topic" and each "publish" contains the sender and text.
 
 :: An _event stream_ represents a sequence of events: discrete emitted values
 over time which can be observed. As an example, a "Pub-Sub" system may produce
-an _event stream_ when "subscribing to a topic", with an value emitted for each
+an _event stream_ when "subscribing to a topic", with a value emitted for each
 "publish" to that topic.
 
 An _event stream_ may complete at any point, often because no further events
